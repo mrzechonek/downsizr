@@ -1,0 +1,164 @@
+{% extends 'base.html' %}
+{% load json_filters %}
+
+{% block title %}{{ agreement.employee_name }} - Downsizr{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3>Work Agreement Details</h3>
+                <span class="status-badge status-{{ agreement.status }}">
+                    {{ agreement.get_status_display }}
+                </span>
+            </div>
+            <div class="card-body">
+                <dl class="row">
+                    <dt class="col-sm-3">Employee Name:</dt>
+                    <dd class="col-sm-9">{{ agreement.employee_name }}</dd>
+                    
+                    <dt class="col-sm-3">Employee Email:</dt>
+                    <dd class="col-sm-9">{{ agreement.employee_email }}</dd>
+                    
+                    <dt class="col-sm-3">Uploaded:</dt>
+                    <dd class="col-sm-9">{{ agreement.uploaded_at|date:"F d, Y H:i" }}</dd>
+                    
+                    {% if agreement.agreement_file %}
+                    <dt class="col-sm-3">Agreement File:</dt>
+                    <dd class="col-sm-9">
+                        <a href="{{ agreement.agreement_file.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                            View File
+                        </a>
+                    </dd>
+                    {% endif %}
+                    
+                    {% if agreement.notes %}
+                    <dt class="col-sm-3">Notes:</dt>
+                    <dd class="col-sm-9">{{ agreement.notes }}</dd>
+                    {% endif %}
+                    
+                    {% if agreement.extracted_info %}
+                    <dt class="col-sm-3">Extracted Info:</dt>
+                    <dd class="col-sm-9">
+                        <pre class="bg-light p-3 rounded">{{ agreement.extracted_info|pretty_json }}</pre>
+                    </dd>
+                    {% endif %}
+                </dl>
+            </div>
+        </div>
+        
+        {% if agent %}
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4>Termination Agent</h4>
+                <span class="status-badge status-{{ agent.status }}">
+                    {{ agent.get_status_display }}
+                </span>
+            </div>
+            <div class="card-body">
+                <dl class="row">
+                    <dt class="col-sm-3">Agent ID:</dt>
+                    <dd class="col-sm-9"><code>{{ agent.agent_id }}</code></dd>
+                    
+                    <dt class="col-sm-3">Created:</dt>
+                    <dd class="col-sm-9">{{ agent.created_at|date:"F d, Y H:i" }}</dd>
+                    
+                    {% if agent.contacted_at %}
+                    <dt class="col-sm-3">Contacted:</dt>
+                    <dd class="col-sm-9">{{ agent.contacted_at|date:"F d, Y H:i" }}</dd>
+                    {% endif %}
+                    
+                    {% if agent.terminated_at %}
+                    <dt class="col-sm-3">Terminated:</dt>
+                    <dd class="col-sm-9">{{ agent.terminated_at|date:"F d, Y H:i" }}</dd>
+                    {% endif %}
+                    
+                    {% if agent.chat_token %}
+                    <dt class="col-sm-3">Chat Link:</dt>
+                    <dd class="col-sm-9">
+                        <a href="{% url 'employee_chat' agent.chat_token %}" target="_blank" class="btn btn-sm btn-info">
+                            View Exit Interview Chat
+                        </a>
+                        <br><small class="text-muted mt-1 d-block">Share this link with the employee</small>
+                    </dd>
+                    {% endif %}
+                </dl>
+                
+                {% if agent.contact_log %}
+                <h5 class="mt-4">Contact Log</h5>
+                <div class="list-group">
+                    {% for contact in agent.contact_log %}
+                    <div class="list-group-item">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">{{ contact.type|default:"Contact"|title }}</h6>
+                            <small>{{ contact.timestamp|date:"M d, Y H:i" }}</small>
+                        </div>
+                        <p class="mb-1">{{ contact.message }}</p>
+                        <small>To: {{ contact.recipient }} via {{ contact.method }}</small>
+                        {% if contact.chat_url %}
+                        <br><small class="text-info">Chat URL: <a href="{{ contact.chat_url }}" target="_blank">{{ contact.chat_url }}</a></small>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                
+                {% if agent.termination_message %}
+                <div class="mt-4">
+                    <h5>Termination Message</h5>
+                    <div class="bg-light p-3 rounded">
+                        {{ agent.termination_message|linebreaks }}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5>Actions</h5>
+            </div>
+            <div class="card-body">
+                {% if not agent %}
+                    {% if agreement.status == 'processed' %}
+                    <form method="post" action="{% url 'create_agent' agreement.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-primary w-100 mb-2">Create Termination Agent</button>
+                    </form>
+                    {% else %}
+                    <p class="text-muted">Agreement must be processed before creating an agent.</p>
+                    {% endif %}
+                {% else %}
+                    {% if agent.status == 'created' or agent.status == 'contacting' %}
+                    <form method="post" action="{% url 'contact_employee' agreement.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-warning w-100 mb-2">Contact Employee</button>
+                    </form>
+                    {% endif %}
+                    
+                    {% if agent.status == 'contacting' %}
+                    <form method="post" action="{% url 'execute_termination' agreement.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger w-100 mb-2">Execute Termination</button>
+                    </form>
+                    {% endif %}
+                {% endif %}
+                
+                <hr>
+                
+                <form method="post" action="{% url 'delete_agreement' agreement.pk %}" onsubmit="return confirm('Are you sure you want to delete this agreement?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger w-100">Delete Agreement</button>
+                </form>
+                
+                <a href="{% url 'home' %}" class="btn btn-outline-secondary w-100 mt-2">Back to Home</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

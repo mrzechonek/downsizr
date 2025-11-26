@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+
+{% block title %}Home - Downsizr{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Work Agreements</h1>
+    <a href="{% url 'upload_agreement' %}" class="btn btn-primary">Upload New Agreement</a>
+</div>
+
+{% if agreements %}
+    <div class="row">
+        {% for agreement in agreements %}
+        <div class="col-md-6 mb-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">{{ agreement.employee_name }}</h5>
+                    <p class="card-text">
+                        <strong>Email:</strong> {{ agreement.employee_email }}<br>
+                        <strong>Status:</strong> 
+                        <span class="status-badge status-{{ agreement.status }}">
+                            {{ agreement.get_status_display }}
+                        </span><br>
+                        <strong>Uploaded:</strong> {{ agreement.uploaded_at|date:"M d, Y H:i" }}
+                    </p>
+                    <a href="{% url 'agreement_detail' agreement.pk %}" class="btn btn-sm btn-outline-primary">View Details</a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="alert alert-info">
+        <h4>No work agreements yet</h4>
+        <p>Get started by uploading a work agreement.</p>
+        <a href="{% url 'upload_agreement' %}" class="btn btn-primary">Upload Agreement</a>
+    </div>
+{% endif %}
+{% endblock %}
+
